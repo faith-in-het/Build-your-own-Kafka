@@ -162,4 +162,5 @@ const handleReplicaAndIsrNodes = (arrayIndex, topicLogs) => {
   });
 
   return [lengthOfArray, arrayNodes, arrayIndex];
+
 };
