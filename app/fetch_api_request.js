@@ -102,7 +102,7 @@ export const handleFetchApiRequest = (connection, responseMessage, buffer) => {
 
 function readFromFileBuffer(topicName, partitionIndex, offset = 0, batchSize = 10) {
     try {
-        const logFilePath = `/tmp/kraft-combined-logs/${topicName}-${partitionIndex}/00000000000000000000.log`;
+        const logFilePath = `/tmp/kraft-combined-logs/${topicName}-${partitionIndex.readInt32BE()}/00000000000000000000.log`;
 
         if (!fs.existsSync(logFilePath)) {
             throw new Error(`Log file not found: ${logFilePath}`);
