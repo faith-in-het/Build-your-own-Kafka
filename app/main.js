@@ -23,8 +23,8 @@ const server = net.createServer((connection) => {
     if (requestApiKey.readInt16BE() === 18) {
       handleApiVersionsRequest(connection, responseMessage, requestVersion);
     
-    // } else if (requestApiKey.readInt16BE() === 1) {
-    //   handleFetchApiRequest(connection, responseMessage, buffer);
+    } else if (requestApiKey.readInt16BE() === 1) {
+      handleFetchApiRequest(connection, responseMessage, buffer);
     } else if (requestApiKey.readInt16BE() === 75) {
       handleDescribeTopicPartitionsRequest(connection, responseMessage, buffer);
     } else {
