@@ -53,9 +53,9 @@ export const handleFetchApiRequest = (connection, responseMessage, buffer) => {
         const aborted_transactions = Buffer.from([0]);
         const preferredReadReplica = Buffer.from([0, 0, 0, 0]);
         const recordBatch =
-            logFileIndex === -1
+          logFileIndex === -1
             ? Buffer.from([0])
-            : Buffer.concat(readFromFileBuffer(topicName.toString(), partitionIndex).messages);
+            : readFromFileBuffer(topicName.toString(), partitionIndex);
 
         console.log("recordBatch", recordBatch);
         const partitionArrayBuffer = Buffer.concat([
@@ -86,7 +86,6 @@ export const handleFetchApiRequest = (connection, responseMessage, buffer) => {
     responses,
     tagBuffer,
   };
-  
 
   const messageSizeBuffer = Buffer.alloc(4);
   messageSizeBuffer.writeInt32BE([
@@ -100,38 +99,11 @@ export const handleFetchApiRequest = (connection, responseMessage, buffer) => {
   sendResponseMessage(connection, fetchRequestResponse);
 };
 
-function readFromFileBuffer(topicName, partitionIndex, offset = 0, batchSize = 10) {
-    try {
-        // Handle partitionIndex as Buffer or number
-        let partitionNum = partitionIndex;
-        if (Buffer.isBuffer(partitionIndex)) {
-            partitionNum = partitionIndex.readInt32BE(0);
-        }
+const readFromFileBuffer = (topicName, partitionIndex) => {
+  const topicFile = fs.readFileSync(
+    `/tmp/kraft-combined-logs/${topicName}-${partitionIndex.readInt32BE()}/00000000000000000000.log`,
+  );
 
-        const logFilePath = `/tmp/kraft-combined-logs/${topicName}-${partitionNum}/00000000000000000000.log`;
-
-        if (!fs.existsSync(logFilePath)) {
-            throw new Error(`Log file not found: ${logFilePath}`);
-        }
-
-        const logFile = fs.readFileSync(logFilePath);
-        let messages = [];
-        let index = offset;
-
-        while (messages.length < batchSize && index + 4 <= logFile.length) {
-            const messageSize = logFile.readInt32BE(index);
-            index += 4;
-
-            if (index + messageSize > logFile.length) break;
-
-            const messageData = logFile.slice(index, index + messageSize);
-            messages.push(messageData); // Keep as Buffer for binary data
-            index += messageSize;
-        }
-
-        return { messages, nextOffset: index };
-    } catch (error) {
-        console.error("Error reading log file:", error);
-        return { messages: [], nextOffset: offset };
-    }
-}
+  console.log(topicFile);
+  return Buffer.concat([Buffer.from([2]), topicFile]);
+};
