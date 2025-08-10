@@ -100,7 +100,8 @@ export const handleFetchApiRequest = (connection, responseMessage, buffer) => {
   sendResponseMessage(connection, fetchRequestResponse);
 };
 
-function readFromFileBuffer(topicName, partitionIndex, offset = 0, batchSize = 10) {
+function readFromFileBuffer(topicName, partitionIndex ) {
+  offset = 0, batchSize = 10
     try {
         const logFilePath = `/tmp/kraft-combined-logs/${topicName}-${partitionIndex}/00000000000000000000.log`;
 
