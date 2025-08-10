@@ -86,6 +86,7 @@ export const handleFetchApiRequest = (connection, responseMessage, buffer) => {
     responses,
     tagBuffer,
   };
+  
 
   const messageSizeBuffer = Buffer.alloc(4);
   messageSizeBuffer.writeInt32BE([
