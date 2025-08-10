@@ -100,7 +100,7 @@ export const handleFetchApiRequest = (connection, responseMessage, buffer) => {
   sendResponseMessage(connection, fetchRequestResponse);
 };
 
-function readFromFileBuffer(topicName, partitionIndex,offset = 0, batchSize = 10 ) {
+function readFromFileBuffer(topicName, partitionIndex, offset = 0, batchSize = 10) {
     try {
         const logFilePath = `/tmp/kraft-combined-logs/${topicName}-${partitionIndex}/00000000000000000000.log`;
 
@@ -125,11 +125,9 @@ function readFromFileBuffer(topicName, partitionIndex,offset = 0, batchSize = 10
             index += messageSize; // Move to next message
         }
 
-        messages.push(messageData); // keep as Buffer, not string
-        return Buffer.from(messages); // Return as a Buffer // Return messages & next offset for pagination
+        return { messages, nextOffset: index }; // Return messages & next offset for pagination
     } catch (error) {
         console.error("Error reading log file:", error);
-        messages.push(messageData); // keep as Buffer, not string
-        return Buffer.from(messages); // Return as a Buffer
+        return { messages: [], nextOffset: offset };
     }
 }
