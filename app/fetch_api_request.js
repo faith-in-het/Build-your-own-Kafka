@@ -128,6 +128,7 @@ function readFromFileBuffer(topicName, partitionIndex, offset = 0, batchSize = 1
         return { messages, nextOffset: index }; // Return messages & next offset for pagination
     } catch (error) {
         console.error("Error reading log file:", error);
-        return { messages: [], nextOffset: offset };
+        messages.push(messageData); // keep as Buffer, not string
+        return Buffer.from(messages); // Return as a Buffer
     }
 }
