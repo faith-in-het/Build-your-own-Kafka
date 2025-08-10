@@ -53,9 +53,9 @@ export const handleFetchApiRequest = (connection, responseMessage, buffer) => {
         const aborted_transactions = Buffer.from([0]);
         const preferredReadReplica = Buffer.from([0, 0, 0, 0]);
         const recordBatch =
-          logFileIndex === -1
+            logFileIndex === -1
             ? Buffer.from([0])
-            : readFromFileBuffer(topicName.toString(), partitionIndex);
+            : Buffer.concat(readFromFileBuffer(topicName.toString(), partitionIndex).messages);
 
         console.log("recordBatch", recordBatch);
         const partitionArrayBuffer = Buffer.concat([
