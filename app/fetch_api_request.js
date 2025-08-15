@@ -102,30 +102,34 @@ export const handleFetchApiRequest = (connection, responseMessage, buffer) => {
 
 function readFromFileBuffer(topicName, partitionIndex, offset = 0, batchSize = 10) {
     try {
-        const logFilePath = `/tmp/kraft-combined-logs/${topicName}-${partitionIndex}/00000000000000000000.log`;
+        // Handle partitionIndex as Buffer or number
+        let partitionNum = partitionIndex;
+        if (Buffer.isBuffer(partitionIndex)) {
+            partitionNum = partitionIndex.readInt32BE(0);
+        }
+
+        const logFilePath = `/tmp/kraft-combined-logs/${topicName}-${partitionNum}/00000000000000000000.log`;
 
         if (!fs.existsSync(logFilePath)) {
             throw new Error(`Log file not found: ${logFilePath}`);
         }
 
-        const logFile = fs.readFileSync(logFilePath); // Read entire file
+        const logFile = fs.readFileSync(logFilePath);
         let messages = [];
         let index = offset;
 
-        while (messages.length < batchSize && index < logFile.length) {
-            if (index + 4 > logFile.length) break; // Avoid out-of-bounds error
-
-            const messageSize = logFile.readInt32BE(index); // Read message size (4 bytes)
+        while (messages.length < batchSize && index + 4 <= logFile.length) {
+            const messageSize = logFile.readInt32BE(index);
             index += 4;
 
-            if (index + messageSize > logFile.length) break; // Ensure valid message size
+            if (index + messageSize > logFile.length) break;
 
-            const messageData = logFile.slice(index, index + messageSize); // Extract message
-            messages.push(messageData.toString()); // Convert buffer to string
-            index += messageSize; // Move to next message
+            const messageData = logFile.slice(index, index + messageSize);
+            messages.push(messageData); // Keep as Buffer for binary data
+            index += messageSize;
         }
 
-        return { messages, nextOffset: index }; // Return messages & next offset for pagination
+        return { messages, nextOffset: index };
     } catch (error) {
         console.error("Error reading log file:", error);
         return { messages: [], nextOffset: offset };
