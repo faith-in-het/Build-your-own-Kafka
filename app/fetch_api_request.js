@@ -53,9 +53,9 @@ export const handleFetchApiRequest = (connection, responseMessage, buffer) => {
         const aborted_transactions = Buffer.from([0]);
         const preferredReadReplica = Buffer.from([0, 0, 0, 0]);
         
-        // Get the record batch with proper length encoding
+        // Get the record batch with proper compact format
         const recordBatch = logFileIndex === -1
-          ? Buffer.from([0, 0, 0, 0, 0]) // 4 bytes for length (0) + 1 byte for compact records
+          ? Buffer.from([0]) // Just 0 for no records
           : readFromFileBuffer(topicName.toString(), partitionIndex.readInt32BE());
             
         console.log("recordBatch", recordBatch);
@@ -107,18 +107,41 @@ function readFromFileBuffer(topicName, partitionIndex) {
 
         if (!fs.existsSync(logFilePath)) {
             console.log(`Log file not found: ${logFilePath}`);
-            return Buffer.from([0, 0, 0, 0, 0]); // 4 bytes for length (0) + 1 byte for compact records
+            return Buffer.from([0]); // No records
         }
 
         const logFile = fs.readFileSync(logFilePath);
         
-        // Create a buffer with the length of the log file followed by the log file content
-        const lengthBuffer = Buffer.alloc(4);
-        lengthBuffer.writeInt32BE(logFile.length);
+        // For compact records format, we need to encode the length as a compact int
+        // followed by the actual record data
+        if (logFile.length === 0) {
+            return Buffer.from([0]); // No records
+        }
         
-        return Buffer.concat([lengthBuffer, logFile]);
+        // Encode the length as a compact/varint and prepend it to the data
+        const lengthBytes = encodeCompactInt(logFile.length);
+        return Buffer.concat([lengthBytes, logFile]);
+        
     } catch (error) {
         console.error("Error reading log file:", error);
-        return Buffer.from([0, 0, 0, 0, 0]); // 4 bytes for length (0) + 1 byte for compact records
+        return Buffer.from([0]); // No records
     }
+}
+
+// Helper function to encode integers in compact/varint format
+function encodeCompactInt(value) {
+    if (value === 0) {
+        return Buffer.from([0]);
+    }
+    
+    const bytes = [];
+    let remaining = value;
+    
+    while (remaining > 0x7F) {
+        bytes.push((remaining & 0x7F) | 0x80);
+        remaining >>>= 7;
+    }
+    bytes.push(remaining & 0x7F);
+    
+    return Buffer.from(bytes);
 }
