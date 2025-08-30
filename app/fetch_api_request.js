@@ -9,7 +9,7 @@ export const handleFetchApiRequest = (connection, responseMessage, buffer) => {
   let responses = Buffer.from([1]);
   const tagBuffer = Buffer.from([0]);
 
-  const sessionIdIndex = clientLengthValue + 28; // skip 15 bytes before and 13 bytes after client record
+  const sessionIdIndex = clientLengthValue + 28;
   const sessionId = buffer.subarray(sessionIdIndex, sessionIdIndex + 4);
   const _sessionEpoch = buffer.subarray(sessionIdIndex + 4, sessionIdIndex + 8);
   const topicArrayLength = buffer.subarray(
@@ -52,10 +52,11 @@ export const handleFetchApiRequest = (connection, responseMessage, buffer) => {
         const log_start_offset = Buffer.from(new Array(8).fill(0));
         const aborted_transactions = Buffer.from([0]);
         const preferredReadReplica = Buffer.from([0, 0, 0, 0]);
-        const recordBatch =
-          logFileIndex === -1
-            ? Buffer.from([0])
-            : readFromFileBuffer(topicName.toString(), partitionIndex.readInt32BE());
+        
+        // Get the record batch with proper length encoding
+        const recordBatch = logFileIndex === -1
+          ? Buffer.from([0, 0, 0, 0, 0]) // 4 bytes for length (0) + 1 byte for compact records
+          : readFromFileBuffer(topicName.toString(), partitionIndex.readInt32BE());
             
         console.log("recordBatch", recordBatch);
 
@@ -89,9 +90,9 @@ export const handleFetchApiRequest = (connection, responseMessage, buffer) => {
   };
 
   const messageSizeBuffer = Buffer.alloc(4);
-  messageSizeBuffer.writeInt32BE([
-    Buffer.concat(Object.values(fetchRequestResponse)).length,
-  ]);
+  messageSizeBuffer.writeInt32BE(
+    Buffer.concat(Object.values(fetchRequestResponse)).length
+  );
   fetchRequestResponse = {
     messageSize: messageSizeBuffer,
     ...fetchRequestResponse,
@@ -100,19 +101,24 @@ export const handleFetchApiRequest = (connection, responseMessage, buffer) => {
   sendResponseMessage(connection, fetchRequestResponse);
 };
 
-function readFromFileBuffer(topicName, partitionIndex, offset = 0, batchSize = 10) {
+function readFromFileBuffer(topicName, partitionIndex) {
     try {
         const logFilePath = `/tmp/kraft-combined-logs/${topicName}-${partitionIndex}/00000000000000000000.log`;
 
         if (!fs.existsSync(logFilePath)) {
             console.log(`Log file not found: ${logFilePath}`);
-            return Buffer.from([0]);
+            return Buffer.from([0, 0, 0, 0, 0]); // 4 bytes for length (0) + 1 byte for compact records
         }
 
         const logFile = fs.readFileSync(logFilePath);
-        return logFile;
+        
+        // Create a buffer with the length of the log file followed by the log file content
+        const lengthBuffer = Buffer.alloc(4);
+        lengthBuffer.writeInt32BE(logFile.length);
+        
+        return Buffer.concat([lengthBuffer, logFile]);
     } catch (error) {
         console.error("Error reading log file:", error);
-        return Buffer.from([0]);
+        return Buffer.from([0, 0, 0, 0, 0]); // 4 bytes for length (0) + 1 byte for compact records
     }
 }
