@@ -55,7 +55,7 @@ export const handleFetchApiRequest = (connection, responseMessage, buffer) => {
         const recordBatch =
           logFileIndex === -1
             ? Buffer.from([0])
-            : readFromFileBuffer(topicName.toString(), partitionIndex);
+            : readFromFileBuffer(topicName.toString(), partitionIndex.readInt32BE());
             
         console.log("recordBatch", recordBatch);
 
@@ -105,30 +105,14 @@ function readFromFileBuffer(topicName, partitionIndex, offset = 0, batchSize = 1
         const logFilePath = `/tmp/kraft-combined-logs/${topicName}-${partitionIndex}/00000000000000000000.log`;
 
         if (!fs.existsSync(logFilePath)) {
-            throw new Error(`Log file not found: ${logFilePath}`);
+            console.log(`Log file not found: ${logFilePath}`);
+            return Buffer.from([0]);
         }
 
-        const logFile = fs.readFileSync(logFilePath); // Read entire file
-        let messages = [];
-        let index = offset;
-
-        while (messages.length < batchSize && index < logFile.length) {
-            if (index + 4 > logFile.length) break; // Avoid out-of-bounds error
-
-            const messageSize = logFile.readInt32BE(index); // Read message size (4 bytes)
-            index += 4;
-
-            if (index + messageSize > logFile.length) break; // Ensure valid message size
-
-            const messageData = logFile.slice(index, index + messageSize); // Extract message
-            messages.push(messageData.toString()); // Convert buffer to string
-            index += messageSize; 
-        }
-
-        return { messages, nextOffset: index }; // Return messages & next offset for pagination
+        const logFile = fs.readFileSync(logFilePath);
+        return logFile;
     } catch (error) {
         console.error("Error reading log file:", error);
-        return { messages: [], nextOffset: offset };
+        return Buffer.from([0]);
     }
 }
-  
